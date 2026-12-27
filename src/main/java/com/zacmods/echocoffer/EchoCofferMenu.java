@@ -80,8 +80,7 @@ public class EchoCofferMenu extends AbstractContainerMenu {
 			if (!moveItemStackTo(stack, EchoCofferBlockEntity.SHARD_SLOT_A, EchoCofferBlockEntity.SHARD_SLOT_B + 1, false)) {
 				return ItemStack.EMPTY;
 			}
-		} else if (!Duplication.canDuplicate(stack)
-				|| !moveItemStackTo(stack, EchoCofferBlockEntity.ITEM_SLOT, EchoCofferBlockEntity.ITEM_SLOT + 1, false)) {
+		} else if (!moveItemStackTo(stack, EchoCofferBlockEntity.ITEM_SLOT, EchoCofferBlockEntity.ITEM_SLOT + 1, false)) {
 			return ItemStack.EMPTY;
 		}
 
@@ -116,7 +115,10 @@ public class EchoCofferMenu extends AbstractContainerMenu {
 		}
 	}
 
-	/** Anything the coffer is willing to copy. */
+	/**
+	 * The item to copy. Players may put in anything but shards, so that closing the lid can say why
+	 * an item won't be copied (hoppers are still held to the full check).
+	 */
 	public static final class TargetSlot extends Slot {
 		TargetSlot(Container container, int slot, int x, int y) {
 			super(container, slot, x, y);
@@ -124,7 +126,7 @@ public class EchoCofferMenu extends AbstractContainerMenu {
 
 		@Override
 		public boolean mayPlace(ItemStack stack) {
-			return Duplication.canDuplicate(stack);
+			return !Duplication.isFuel(stack);
 		}
 	}
 }
