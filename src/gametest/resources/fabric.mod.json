@@ -1,0 +1,15 @@
+{
+	"schemaVersion": 1,
+	"id": "zacs_echo_coffer_test",
+	"version": "1.0.0",
+	"name": "Echo Coffer Game Tests",
+	"environment": "*",
+	"entrypoints": {
+		"fabric-gametest": [
+			"com.zacmods.echocoffer.test.EchoCofferGameTests"
+		]
+	},
+	"depends": {
+		"zacs_echo_coffer": "*"
+	}
+}
