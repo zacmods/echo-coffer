@@ -4,6 +4,9 @@
   "gui.zacs_echo_coffer.hint_short": "Close to copy",
   "message.zacs_echo_coffer.needs_shards": "The coffer needs an echo shard in both shard slots.",
   "message.zacs_echo_coffer.refused": "The coffer won't copy that.",
+  "message.zacs_echo_coffer.refused_contents": "The coffer won't copy something with items inside it.",
+  "message.zacs_echo_coffer.refused_data": "That item carries data the coffer doesn't recognize, so it won't copy it.",
   "message.zacs_echo_coffer.busy": "The coffer is working…",
-  "tag.item.zacs_echo_coffer.cannot_duplicate": "Can't Be Duplicated"
+  "tag.item.zacs_echo_coffer.cannot_duplicate": "Can't Be Duplicated",
+  "tag.item.zacs_echo_coffer.can_duplicate": "Can Be Duplicated"
 }
