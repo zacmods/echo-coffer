@@ -79,8 +79,9 @@ public class EchoCofferBlockEntity extends BlockEntity implements WorldlyContain
 			return;
 		}
 
-		if (!Duplication.canDuplicate(target)) {
-			closer.sendOverlayMessage(Component.translatable("message.zacs_echo_coffer.refused"));
+		String refusal = Duplication.refusal(target);
+		if (refusal != null) {
+			closer.sendOverlayMessage(Component.translatable(refusal));
 			return;
 		}
 
