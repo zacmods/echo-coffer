@@ -2,7 +2,7 @@ package com.zacmods.echocoffer;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.component.TypedDataComponent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -12,8 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 
-import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
 import java.util.Set;
 
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
@@ -90,13 +89,19 @@ public final class Duplication {
 		return null;
 	}
 
+	private static <T> boolean isDefault(TypedDataComponent<T> component, ItemStack plain) {
+		return Objects.equals(plain.get(component.type()), component.value());
+	}
+
 	/** True if the item carries any data, beyond its kind's defaults, that isn't on the harmless list. */
 	public static boolean hasUnknownData(ItemStack stack) {
-		for (Map.Entry<DataComponentType<?>, Optional<?>> change : stack.getComponentsPatch().entrySet()) {
-			if (change.getValue().isEmpty()) {
-				continue; // data taken away, not added
+		ItemStack plain = new ItemStack(stack.getItem());
+
+		for (TypedDataComponent<?> component : stack.getComponents()) {
+			if (isDefault(component, plain)) {
+				continue; // every item of this kind has it
 			}
-			Identifier name = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(change.getKey());
+			Identifier name = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(component.type());
 
 			if (name == null || !name.getNamespace().equals("minecraft") || !HARMLESS_DATA.contains(name.getPath())) {
 				return true;
