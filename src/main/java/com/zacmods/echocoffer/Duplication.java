@@ -2,12 +2,17 @@ package com.zacmods.echocoffer;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.component.TypedDataComponent;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
+
+import java.util.Set;
 
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
 import net.fabricmc.fabric.api.transfer.v1.item.ItemStorage;
@@ -23,13 +28,24 @@ import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
  *   <li>echo shards, which are its fuel (copying them would mean endless fuel),</li>
  *   <li>the duplicator itself (endless duplicators),</li>
  *   <li>anything that holds other items: filled shulker boxes, bundles and other containers,
- *       so shards or duplicators can't be smuggled in, and</li>
+ *       so shards or duplicators can't be smuggled in,</li>
+ *   <li>Armor Brackets with armor or totems inside, and loaded Zac's Multitools, and</li>
  *   <li>anything in the {@code zacs_echo_coffer:cannot_duplicate} item tag, which server owners
  *       can add to with a data pack.</li>
  * </ul>
  * Empty shulker boxes and bundles are fine.
  */
 public final class Duplication {
+	/**
+	 * Other ZacMods items that carry things inside them in their own data: armor fitted in an Armor
+	 * Bracket, totems loaded in 1-Up Pants, and the tools in a Zac's Multitool (folded or not).
+	 * Checked by name, so neither mod is needed to build or run this one.
+	 */
+	private static final Set<Identifier> HOLDS_ITEMS_DATA = Set.of(
+			Identifier.fromNamespaceAndPath("armorbrackets", "stored_armor"),
+			Identifier.fromNamespaceAndPath("armorbrackets", "totems"),
+			Identifier.fromNamespaceAndPath("zacs_multitool", "contents"));
+
 	public static final TagKey<Item> CANNOT_DUPLICATE = TagKey.create(Registries.ITEM, EchoCofferMod.id("cannot_duplicate"));
 
 	private Duplication() {
@@ -62,6 +78,10 @@ public final class Duplication {
 			}
 		}
 
+		if (holdsItemsInOtherModsData(stack)) {
+			return true;
+		}
+
 		// Bundles, plus backpacks and the like from other mods that use Fabric's item storage.
 		try {
 			Storage<ItemVariant> storage = ItemStorage.ITEM.find(stack, ContainerItemContext.withConstant(stack));
@@ -76,6 +96,20 @@ public final class Duplication {
 		} catch (RuntimeException e) {
 			// If another mod's storage misbehaves, be safe and refuse it.
 			return true;
+		}
+
+		return false;
+	}
+
+	private static boolean holdsItemsInOtherModsData(ItemStack stack) {
+		for (TypedDataComponent<?> component : stack.getComponents()) {
+			Identifier name = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(component.type());
+
+			// 1-Up Pants keep a count of totems; zero means none.
+			if (name != null && HOLDS_ITEMS_DATA.contains(name)
+					&& !(component.value() instanceof Integer count && count <= 0)) {
+				return true;
+			}
 		}
 
 		return false;
