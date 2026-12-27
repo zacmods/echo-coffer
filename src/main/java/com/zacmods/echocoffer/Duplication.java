@@ -2,7 +2,7 @@ package com.zacmods.echocoffer;
 
 import net.minecraft.core.NonNullList;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.component.TypedDataComponent;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -12,6 +12,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.ItemContainerContents;
 
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import net.fabricmc.fabric.api.transfer.v1.context.ContainerItemContext;
@@ -29,24 +31,39 @@ import net.fabricmc.fabric.api.transfer.v1.storage.StorageView;
  *   <li>the duplicator itself (endless duplicators),</li>
  *   <li>anything that holds other items: filled shulker boxes, bundles and other containers,
  *       so shards or duplicators can't be smuggled in,</li>
- *   <li>Armor Brackets with armor or totems inside, and loaded Zac's Multitools, and</li>
- *   <li>anything in the {@code zacs_echo_coffer:cannot_duplicate} item tag, which server owners
- *       can add to with a data pack.</li>
+ *   <li>anything carrying data that isn't on the {@link #HARMLESS_DATA} list (another mod's own
+ *       data could be anything: a backpack's contents, a mob in a jar, armor in a bracket), unless
+ *       it's in the {@code zacs_echo_coffer:can_duplicate} item tag, and</li>
+ *   <li>anything in the {@code zacs_echo_coffer:cannot_duplicate} item tag.</li>
  * </ul>
- * Empty shulker boxes and bundles are fine.
+ * Empty shulker boxes and bundles are fine, and so are other mods' plain items. Server owners can
+ * add to both tags with a data pack.
  */
 public final class Duplication {
 	/**
-	 * Other ZacMods items that carry things inside them in their own data: armor fitted in an Armor
-	 * Bracket, totems loaded in 1-Up Pants, and the tools in a Zac's Multitool (folded or not).
-	 * Checked by name, so neither mod is needed to build or run this one.
+	 * Kinds of item data that can't hide anything: names, damage, enchantments, colors, trims, potions,
+	 * books, maps and the like. An item whose data (beyond what every item of its kind has anyway) is all
+	 * of these kinds is safe to copy, whichever mod it's from. Any other data, such as another mod's own,
+	 * {@code minecraft:custom_data}, a mob in a bucket or a loot table, could be hiding contents, so the
+	 * coffer won't copy it unless the item is in the {@code zacs_echo_coffer:can_duplicate} tag.
+	 * Containers and bundles are listed because their contents are checked separately.
+	 * Names, not code constants, so the list builds on every Minecraft version.
 	 */
-	private static final Set<Identifier> HOLDS_ITEMS_DATA = Set.of(
-			Identifier.fromNamespaceAndPath("armorbrackets", "stored_armor"),
-			Identifier.fromNamespaceAndPath("armorbrackets", "totems"),
-			Identifier.fromNamespaceAndPath("zacs_multitool", "contents"));
+	private static final Set<String> HARMLESS_DATA = Set.of(
+			"attribute_modifiers", "banner_patterns", "base_color", "block_state", "bundle_contents",
+			"container", "custom_model_data", "custom_name", "damage", "damage_resistant", "debug_stick_state",
+			"dyed_color",
+			"enchantable", "enchantment_glint_override", "enchantments", "equippable", "firework_explosion",
+			"fireworks", "glider", "instrument", "item_model", "item_name", "jukebox_playable",
+			"lodestone_tracker", "lore", "map_color", "map_decorations", "map_id", "map_post_processing",
+			"max_damage", "note_block_sound", "ominous_bottle_amplifier", "painting/variant", "pot_decorations",
+			"potion_contents", "potion_duration_scale", "profile", "rarity", "recipes", "repair_cost",
+			"repairable", "stored_enchantments", "suspicious_stew_effects", "tooltip_display",
+			"tooltip_style", "trim", "unbreakable", "writable_book_content", "written_book_content");
 
 	public static final TagKey<Item> CANNOT_DUPLICATE = TagKey.create(Registries.ITEM, EchoCofferMod.id("cannot_duplicate"));
+	/** Items a data pack vouches for: their extra data is never a reason to refuse them (items inside still are). */
+	public static final TagKey<Item> CAN_DUPLICATE = TagKey.create(Registries.ITEM, EchoCofferMod.id("can_duplicate"));
 
 	private Duplication() {
 	}
@@ -56,11 +73,36 @@ public final class Duplication {
 	}
 
 	public static boolean canDuplicate(ItemStack stack) {
-		if (stack.isEmpty() || isFuel(stack) || stack.is(EchoCofferMod.ITEM) || stack.is(CANNOT_DUPLICATE)) {
-			return false;
-		}
+		return refusal(stack) == null;
+	}
 
-		return !holdsItems(stack);
+	/** Why the coffer won't copy this, as a message key, or null if it will. */
+	public static String refusal(ItemStack stack) {
+		if (stack.isEmpty() || isFuel(stack) || stack.is(EchoCofferMod.ITEM) || stack.is(CANNOT_DUPLICATE)) {
+			return "message.zacs_echo_coffer.refused";
+		}
+		if (holdsItems(stack)) {
+			return "message.zacs_echo_coffer.refused_contents";
+		}
+		if (!stack.is(CAN_DUPLICATE) && hasUnknownData(stack)) {
+			return "message.zacs_echo_coffer.refused_data";
+		}
+		return null;
+	}
+
+	/** True if the item carries any data, beyond its kind's defaults, that isn't on the harmless list. */
+	public static boolean hasUnknownData(ItemStack stack) {
+		for (Map.Entry<DataComponentType<?>, Optional<?>> change : stack.getComponentsPatch().entrySet()) {
+			if (change.getValue().isEmpty()) {
+				continue; // data taken away, not added
+			}
+			Identifier name = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(change.getKey());
+
+			if (name == null || !name.getNamespace().equals("minecraft") || !HARMLESS_DATA.contains(name.getPath())) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/** True if the item has other items inside it (shulker box, bundle, a chest picked up with its contents...). */
@@ -76,10 +118,6 @@ public final class Duplication {
 					return true;
 				}
 			}
-		}
-
-		if (holdsItemsInOtherModsData(stack)) {
-			return true;
 		}
 
 		// Bundles, plus backpacks and the like from other mods that use Fabric's item storage.
@@ -101,17 +139,4 @@ public final class Duplication {
 		return false;
 	}
 
-	private static boolean holdsItemsInOtherModsData(ItemStack stack) {
-		for (TypedDataComponent<?> component : stack.getComponents()) {
-			Identifier name = BuiltInRegistries.DATA_COMPONENT_TYPE.getKey(component.type());
-
-			// 1-Up Pants keep a count of totems; zero means none.
-			if (name != null && HOLDS_ITEMS_DATA.contains(name)
-					&& !(component.value() instanceof Integer count && count <= 0)) {
-				return true;
-			}
-		}
-
-		return false;
-	}
 }
